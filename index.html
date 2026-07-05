@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Image to PDF - with love to danae</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    .material-symbols-outlined { font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-[#FEF7FF] text-[#1D1B20] h-full flex flex-col select-none">
+
+  <!-- Cabecera / Top Bar -->
+  <header class="flex items-center justify-between px-4 py-3 bg-[#FEF7FF] sticky top-0 z-10">
+    <div class="flex items-center gap-3">
+      <label for="fileInput" class="cursor-pointer active:scale-95 transition-transform">
+        <span class="material-symbols-outlined text-[#6750A4] text-3xl">photo_library</span>
+      </label>
+      <h1 class="text-lg font-semibold tracking-tight">Image to PDF</h1>
+    </div>
+    <div class="flex items-center gap-1">
+      <button onclick="openModal('aboutModal')" class="p-2 rounded-full hover:bg-[#EADDFF]/50 active:bg-[#EADDFF] transition-colors text-[#49454F]" title="About">
+        <span class="material-symbols-outlined text-[#D32F2F]">favorite</span>
+      </button>
+      <button onclick="openModal('settingsModal')" class="p-2 rounded-full hover:bg-[#EADDFF]/50 active:bg-[#EADDFF] transition-colors text-[#49454F]" title="Settings">
+        <span class="material-symbols-outlined">settings</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Input oculto de imágenes -->
+  <input type="file" id="fileInput" accept="image/*" multiple class="hidden" onchange="handleFiles(event)">
+
+  <!-- Área Principal -->
+  <main class="flex-1 overflow-y-auto px-4 py-2 flex flex-col gap-5 max-w-lg mx-auto w-full pb-28">
+
+    <!-- Barra de Orden (Normal / Reverso) -->
+    <div class="flex items-center justify-between bg-[#EADDFF] px-4 py-3 rounded-2xl shadow-sm">
+      <div class="flex flex-col">
+        <span class="text-[11px] font-bold text-[#21005D] uppercase tracking-wider">Sorting Order</span>
+        <span id="sortStatusText" class="text-xs text-[#49454F]">Current: Sequential (Normal)</span>
+      </div>
+      <div class="flex bg-[#D0BCFF] rounded-xl p-1">
+        <button id="btnNormal" onclick="setSortOrder(false)" class="flex items-center gap-1 bg-[#6750A4] text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shadow-sm">
+          <span class="material-symbols-outlined text-sm">check</span> Normal
+        </button>
+        <button id="btnReverse" onclick="setSortOrder(true)" class="flex items-center gap-1 text-[#49454F] px-3 py-1.5 rounded-lg text-xs font-medium transition-all">
+          Reverse
+        </button>
+      </div>
+    </div>
+
+    <!-- Cuadrícula de Fotos -->
+    <div id="imageGrid" class="grid grid-cols-2 gap-3">
+      <label for="fileInput" class="aspect-square bg-[#ECE6F0] rounded-3xl border-2 border-dashed border-[#CAC4D0] flex flex-col items-center justify-center gap-1 cursor-pointer active:scale-95 transition-all hover:bg-[#E6E1E5]">
+        <span class="material-symbols-outlined text-4xl text-[#6750A4]">add_a_photo</span>
+        <span class="text-xs font-semibold text-[#6750A4]">Add Image</span>
+      </label>
+    </div>
+
+    <!-- Resumen de Proyecto -->
+    <div onclick="renameProject()" class="bg-[#F3EDF7] p-4 rounded-3xl flex items-center justify-between cursor-pointer active:scale-[0.99] transition-transform">
+      <div class="flex items-center gap-3.5">
+        <div class="p-3 bg-[#EADDFF] rounded-2xl text-[#21005D] flex items-center justify-center">
+          <span class="material-symbols-outlined">description</span>
+        </div>
+        <div class="flex flex-col">
+          <span id="docTitle" class="text-sm font-semibold text-[#1D1B20]">Project_Scan.pdf</span>
+          <span id="docSubtitle" class="text-xs text-[#49454F]">No images selected</span>
+        </div>
+      </div>
+      <span class="material-symbols-outlined text-[#49454F] text-sm">edit</span>
+    </div>
+
+  </main>
+
+  <!-- Footer flotante con botón de generar -->
+  <footer class="fixed bottom-0 left-0 right-0 p-4 bg-[#FEF7FF]/90 backdrop-blur-md border-t border-[#CAC4D0]/30 max-w-lg mx-auto">
+    <button id="btnGenerate" onclick="generatePDF()" class="w-full h-14 bg-[#6750A4] text-white rounded-full flex items-center justify-center gap-2 shadow-lg active:scale-[0.98] active:bg-[#4F378B] transition-all disabled:opacity-50 disabled:pointer-events-none" disabled>
+      <span class="material-symbols-outlined">picture_as_pdf</span>
+      <span id="generateBtnText" class="font-bold text-sm tracking-wide">GENERATE DOCUMENT</span>
+    </button>
+  </footer>
+
+  <!-- MODAL: ABOUT -->
+  <div id="aboutModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 opacity-0 transition-opacity">
+    <div class="bg-[#FEF7FF] rounded-3xl p-6 max-w-sm w-full flex flex-col items-center text-center gap-4 shadow-2xl transform scale-95 transition-transform">
+      <div class="w-16 h-16 rounded-full bg-[#FFD8E4] flex items-center justify-center text-[#D32F2F] shadow-inner">
+        <span class="material-symbols-outlined text-4xl animate-pulse">favorite</span>
+      </div>
+      <div class="space-y-1">
+        <h3 class="text-xl font-bold text-[#1D1B20]">with love to danae</h3>
+        <p class="text-xs text-[#49454F]">An intuitive, minimalist photo-to-PDF converter designed with passion and simplicity for iOS & Android.</p>
+      </div>
+      <button onclick="closeModal('aboutModal')" class="w-full py-3 bg-[#6750A4] text-white font-bold text-sm rounded-full active:scale-95 transition-transform shadow-md mt-2">
+        Close
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: SETTINGS -->
+  <div id="settingsModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 opacity-0 transition-opacity">
+    <div class="bg-[#FEF7FF] rounded-3xl p-6 max-w-sm w-full flex flex-col gap-4 shadow-2xl transform scale-95 transition-transform max-h-[80vh] overflow-y-auto">
+      <h3 class="text-lg font-bold text-[#1D1B20]">PDF Settings</h3>
+      
+      <div class="space-y-2 text-left">
+        <label class="text-[11px] font-bold text-[#21005D] uppercase tracking-wider">Page Size</label>
+        <select id="pageSizeSelect" class="w-full bg-[#ECE6F0] text-sm font-medium rounded-xl p-3 border-none focus:outline-none text-[#1D1B20]">
+          <option value="a4">Standard A4</option>
+          <option value="letter">US Letter</option>
+          <option value="fit">Fit to Image Aspect Ratio</option>
+        </select>
+      </div>
+
+      <div class="space-y-2 text-left">
+        <label class="text-[11px] font-bold text-[#21005D] uppercase tracking-wider">Image Quality</label>
+        <select id="qualitySelect" class="w-full bg-[#ECE6F0] text-sm font-medium rounded-xl p-3 border-none focus:outline-none text-[#1D1B20]">
+          <option value="0.95">High Quality (Best clarity)</option>
+          <option value="0.80" selected>Medium Quality (Balanced size)</option>
+          <option value="0.60">Low Quality (Compact PDF)</option>
+        </select>
+      </div>
+
+      <div class="space-y-2 text-left">
+        <label class="text-[11px] font-bold text-[#21005D] uppercase tracking-wider">Orientation</label>
+        <select id="orientationSelect" class="w-full bg-[#ECE6F0] text-sm font-medium rounded-xl p-3 border-none focus:outline-none text-[#1D1B20]">
+          <option value="portrait">Portrait (Vertical)</option>
+          <option value="landscape">Landscape (Horizontal)</option>
+        </select>
+      </div>
+
+      <button onclick="closeModal('settingsModal')" class="w-full py-3 bg-[#6750A4] text-white font-bold text-sm rounded-full active:scale-95 transition-transform shadow-md mt-4">
+        Save Settings
+      </button>
+    </div>
+  </div>
+
+  <script>
+    let images = [];
+    let isReversed = false;
+    let docName = "Scan_" + new Date().toISOString().slice(0,10).replace(/-/g,"");
+
+    document.getElementById('docTitle').textContent = docName + ".pdf";
+
+    function handleFiles(event) {
+      const files = Array.from(event.target.files);
+      if (!files.length) return;
+
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          images.push({
+            id: Math.random().toString(36).substring(2, 9),
+            url: e.target.result,
+            file: file
+          });
+          renderGrid();
+        };
+        reader.readAsDataURL(file);
+      });
+      event.target.value = '';
+    }
+
+    function removeImage(id) {
+      images = images.filter(img => img.id !== id);
+      renderGrid();
+    }
+
+    function moveImage(index, direction) {
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= images.length) return;
+      
+      const currentList = getOrderedImages();
+      const item = currentList[index];
+      currentList.splice(index, 1);
+      currentList.splice(targetIndex, 0, item);
+      
+      if (isReversed) {
+        images = currentList.reverse();
+      } else {
+        images = currentList;
+      }
+      renderGrid();
+    }
+
+    function setSortOrder(reverse) {
+      isReversed = reverse;
+      document.getElementById('sortStatusText').textContent = reverse ? "Current: Reverse Order" : "Current: Sequential (Normal)";
+      
+      const btnNormal = document.getElementById('btnNormal');
+      const btnReverse = document.getElementById('btnReverse');
+      
+      if (!reverse) {
+        btnNormal.className = "flex items-center gap-1 bg-[#6750A4] text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shadow-sm";
+        btnNormal.innerHTML = '<span class="material-symbols-outlined text-sm">check</span> Normal';
+        btnReverse.className = "flex items-center gap-1 text-[#49454F] px-3 py-1.5 rounded-lg text-xs font-medium transition-all";
+        btnReverse.innerHTML = 'Reverse';
+      } else {
+        btnReverse.className = "flex items-center gap-1 bg-[#6750A4] text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shadow-sm";
+        btnReverse.innerHTML = '<span class="material-symbols-outlined text-sm">check</span> Reverse';
+        btnNormal.className = "flex items-center gap-1 text-[#49454F] px-3 py-1.5 rounded-lg text-xs font-medium transition-all";
+        btnNormal.innerHTML = 'Normal';
+      }
+      renderGrid();
+    }
+
+    function getOrderedImages() {
+      return isReversed ? [...images].reverse() : [...images];
+    }
+
+    function renderGrid() {
+      const grid = document.getElementById('imageGrid');
+      const ordered = getOrderedImages();
+
+      grid.innerHTML = `
+        <label for="fileInput" class="aspect-square bg-[#ECE6F0] rounded-3xl border-2 border-dashed border-[#CAC4D0] flex flex-col items-center justify-center gap-1 cursor-pointer active:scale-95 transition-all hover:bg-[#E6E1E5]">
+          <span class="material-symbols-outlined text-4xl text-[#6750A4]">add_a_photo</span>
+          <span class="text-xs font-semibold text-[#6750A4]">Add Image</span>
+        </label>
+      `;
+
+      ordered.forEach((img, index) => {
+        const card = document.createElement('div');
+        card.className = "relative aspect-square rounded-3xl overflow-hidden bg-[#E6E1E5] shadow-sm group";
+        card.innerHTML = `
+          <img src="${img.url}" class="w-full h-full object-cover" />
+          <div class="absolute top-2 left-2 bg-[#6750A4] text-white w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shadow">${index + 1}</div>
+          <button onclick="removeImage('${img.id}')" class="absolute top-2 right-2 bg-white/90 p-1 rounded-full text-[#B3261E] active:scale-90 transition-transform shadow">
+            <span class="material-symbols-outlined text-base">close</span>
+          </button>
+          ${ordered.length > 1 ? `
+          <div class="absolute bottom-2 inset-x-2 bg-black/60 backdrop-blur-xs rounded-xl py-1 px-2 flex justify-between items-center text-white">
+            <button onclick="moveImage(${index}, -1)" class="p-1 disabled:opacity-30" ${index === 0 ? 'disabled' : ''}>
+              <span class="material-symbols-outlined text-sm">arrow_back_ios_new</span>
+            </button>
+            <span class="text-[10px] font-semibold">${index + 1}/${ordered.length}</span>
+            <button onclick="moveImage(${index}, 1)" class="p-1 disabled:opacity-30" ${index === ordered.length - 1 ? 'disabled' : ''}>
+              <span class="material-symbols-outlined text-sm">arrow_forward_ios</span>
+            </button>
+          </div>` : ''}
+        `;
+        grid.appendChild(card);
+      });
+
+      const subtitle = document.getElementById('docSubtitle');
+      const btnGenerate = document.getElementById('btnGenerate');
+      if (images.length === 0) {
+        subtitle.textContent = "No images selected";
+        btnGenerate.disabled = true;
+      } else {
+        subtitle.textContent = `${images.length} ${images.length === 1 ? 'Image' : 'Images'} • ${isReversed ? 'Reverse Order' : 'Sequential Order'}`;
+        btnGenerate.disabled = false;
+      }
+    }
+
+    function renameProject() {
+      const newName = prompt("Enter document name:", docName);
+      if (newName && newName.trim() !== "") {
+        docName = newName.trim().replace(/\.pdf$/i, "");
+        document.getElementById('docTitle').textContent = docName + ".pdf";
+      }
+    }
+
+    async function generatePDF() {
+      if (!images.length) return;
+      const btn = document.getElementById('btnGenerate');
+      const btnText = document.getElementById('generateBtnText');
+      btn.disabled = true;
+      btnText.textContent = "GENERATING PDF...";
+
+      try {
+        const { jsPDF } = window.jspdf;
+        const pageSize = document.getElementById('pageSizeSelect').value;
+        const orientation = document.getElementById('orientationSelect').value;
+        const quality = parseFloat(document.getElementById('qualitySelect').value);
+
+        const ordered = getOrderedImages();
+        let doc = null;
+
+        for (let i = 0; i < ordered.length; i++) {
+          const imgObj = ordered[i];
+          const imgElem = new Image();
+          imgElem.src = imgObj.url;
+          await new Promise(res => { imgElem.onload = res; });
+
+          let pageW = 210, pageH = 297; 
+          if (pageSize === 'letter') { pageW = 215.9; pageH = 279.4; }
+          
+          let format = pageSize === 'fit' ? [imgElem.width * 0.264583, imgElem.height * 0.264583] : pageSize;
+          let orient = orientation;
+          if (pageSize === 'fit') orient = imgElem.width > imgElem.height ? 'l' : 'p';
+
+          if (i === 0) {
+            doc = new jsPDF({ orientation: orient, unit: 'mm', format: format });
+          } else {
+            doc.addPage(format, orient);
+          }
+
+          const actualW = doc.internal.pageSize.getWidth();
+          const actualH = doc.internal.pageSize.getHeight();
+
+          let drawW = actualW;
+          let drawH = actualH;
+          let x = 0, y = 0;
+
+          if (pageSize !== 'fit') {
+            const padding = 10;
+            const availW = actualW - (padding * 2);
+            const availH = actualH - (padding * 2);
+            const scale = Math.min(availW / imgElem.width, availH / imgElem.height);
+            drawW = imgElem.width * scale;
+            drawH = imgElem.height * scale;
+            x = padding + (availW - drawW) / 2;
+            y = padding + (availH - drawH) / 2;
+          }
+
+          doc.addImage(imgObj.url, 'JPEG', x, y, drawW, drawH, undefined, 'FAST', quality);
+        }
+
+        doc.save(docName + ".pdf");
+      } catch (err) {
+        alert("Error generating PDF: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btnText.textContent = "GENERATE DOCUMENT";
+      }
+    }
+
+    function openModal(id) {
+      const modal = document.getElementById(id);
+      modal.classList.remove('hidden');
+      setTimeout(() => {
+        modal.classList.remove('opacity-0');
+        modal.children[0].classList.remove('scale-95');
+      }, 10);
+    }
+
+    function closeModal(id) {
+      const modal = document.getElementById(id);
+      modal.classList.add('opacity-0');
+      modal.children[0].classList.add('scale-95');
+      setTimeout(() => {
+        modal.classList.add('hidden');
+      }, 200);
+    }
+  </script>
+</body>
+</html>
